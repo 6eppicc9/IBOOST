@@ -15,12 +15,26 @@ struct iBoostApp: App {
 }
 
 class AppDelegate: NSObject, UIApplicationDelegate {
+    static var orientationLock: UIInterfaceOrientationMask = .allButUpsideDown
+
     func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
-        return .landscape
+        return AppDelegate.orientationLock
     }
+
     func applicationDidFinishLaunching(_ application: UIApplication) {
         UIApplication.shared.isIdleTimerDisabled = true
     }
+}
+
+enum OrientationMode: String, CaseIterable {
+    case auto = "Auto-Rotate"
+    case landscape = "Landscape"
+    case portrait = "Portrait"
+}
+
+enum InputMode: String, CaseIterable {
+    case gamepad = "Gamepad"
+    case keyboardMouse = "Keyboard + Mouse"
 }
 
 final class VirtualGamepadState: ObservableObject {
@@ -28,7 +42,10 @@ final class VirtualGamepadState: ObservableObject {
     @Published var editLayout = false
     @Published var showMenu = false
     @Published var rightSensitivity: Double = 1.0
+    @Published var mouseSensitivity: Double = 1.5
     @Published var currentURL: String = "https://boosteroid.com"
+    @Published var orientationMode: OrientationMode = .auto
+    @Published var inputMode: InputMode = .gamepad
 
     var buttons = Array(repeating: false, count: 17)
     var axes = Array(repeating: 0.0, count: 4)
@@ -41,6 +58,24 @@ final class VirtualGamepadState: ObservableObject {
         if idx >= 0 && idx < axes.count { axes[idx] = val }
     }
 
+    func applyOrientation(_ mode: OrientationMode) {
+        orientationMode = mode
+        switch mode {
+        case .auto:
+            AppDelegate.orientationLock = .allButUpsideDown
+        case .landscape:
+            AppDelegate.orientationLock = .landscape
+        case .portrait:
+            AppDelegate.orientationLock = .portrait
+        }
+        if let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene {
+            if #available(iOS 16.0, *) {
+                scene.requestGeometryUpdate(.iOS(interfaceOrientations: AppDelegate.orientationLock))
+            }
+            scene.keyWindow?.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
+        }
+    }
+
     func jsonPayload() -> String {
         let btnStr = buttons.map { $0 ? "1" : "0" }.joined(separator: ",")
         let axStr = axes.map { String(format: "%.4f", $0) }.joined(separator: ",")
@@ -51,21 +86,29 @@ final class VirtualGamepadState: ObservableObject {
 struct ContentView: View {
     @StateObject private var pad = VirtualGamepadState()
     @State private var reloadTrigger = UUID()
+    @State private var jsCommand: String? = nil
 
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
 
-            WebViewContainer(pad: pad, reloadTrigger: reloadTrigger)
+            WebViewContainer(pad: pad, reloadTrigger: reloadTrigger, jsCommand: $jsCommand)
                 .ignoresSafeArea()
 
             if pad.showControls {
-                MoonlightOverlayView(pad: pad)
+                if pad.inputMode == .gamepad {
+                    MoonlightOverlayView(pad: pad)
+                        .ignoresSafeArea()
+                } else {
+                    KeyboardMouseOverlayView(pad: pad) { cmd in
+                        jsCommand = cmd
+                    }
                     .ignoresSafeArea()
+                }
             }
 
             VStack {
-                HStack(spacing: 10) {
+                HStack(spacing: 8) {
                     Button(action: { withAnimation { pad.showMenu.toggle() } }) {
                         Image(systemName: pad.showMenu ? "xmark.circle.fill" : "gamecontroller.fill")
                             .font(.system(size: 16, weight: .bold))
@@ -77,42 +120,67 @@ struct ContentView: View {
                     }
 
                     if pad.showMenu {
-                        HStack(spacing: 8) {
-                            Button(pad.showControls ? "Hide Pad" : "Show Pad") {
-                                pad.showControls.toggle()
-                            }
-                            Button(pad.editLayout ? "Done Edit" : "Move Btns") {
-                                pad.editLayout.toggle()
-                            }
-                            .foregroundColor(pad.editLayout ? .yellow : .white)
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                Button(pad.showControls ? "Hide Pad" : "Show Pad") {
+                                    pad.showControls.toggle()
+                                }
 
-                            Button("Reload") {
-                                reloadTrigger = UUID()
-                            }
+                                Button(pad.inputMode == .gamepad ? "Mode: Pad" : "Mode: K+M") {
+                                    pad.inputMode = (pad.inputMode == .gamepad) ? .keyboardMouse : .gamepad
+                                }
+                                .foregroundColor(.cyan)
 
-                            Menu("Service") {
-                                Button("Boosteroid") { pad.currentURL = "https://boosteroid.com"; reloadTrigger = UUID() }
-                                Button("Xbox Cloud") { pad.currentURL = "https://xbox.com"; reloadTrigger = UUID() }
-                                Button("GeForce NOW") { pad.currentURL = "https://geforcenow.com"; reloadTrigger = UUID() }
+                                Menu("Rotate: \(pad.orientationMode.rawValue)") {
+                                    ForEach(OrientationMode.allCases, id: \.self) { mode in
+                                        Button(mode.rawValue) { pad.applyOrientation(mode) }
+                                    }
+                                }
+
+                                if pad.inputMode == .gamepad {
+                                    Button(pad.editLayout ? "Done Edit" : "Move Btns") {
+                                        pad.editLayout.toggle()
+                                    }
+                                    .foregroundColor(pad.editLayout ? .yellow : .white)
+                                }
+
+                                Button("Reload") {
+                                    reloadTrigger = UUID()
+                                }
+
+                                Menu("Service") {
+                                    Button("Boosteroid") { pad.currentURL = "https://boosteroid.com"; reloadTrigger = UUID() }
+                                    Button("Xbox Cloud") { pad.currentURL = "https://xbox.com"; reloadTrigger = UUID() }
+                                    Button("GeForce NOW") { pad.currentURL = "https://geforcenow.com"; reloadTrigger = UUID() }
+                                }
                             }
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundColor(.white)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
                         }
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundColor(.white)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
                         .background(Color.black.opacity(0.75))
                         .clipShape(Capsule())
                     }
                 }
                 .padding(.top, 8)
+                .padding(.horizontal, 8)
 
                 if pad.showMenu {
                     HStack(spacing: 8) {
-                        Text("R-Stick Speed: \(String(format: "%.1fx", pad.rightSensitivity))")
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundColor(.white)
-                        Slider(value: $pad.rightSensitivity, in: 0.3...2.0, step: 0.1)
-                            .frame(width: 140)
+                        if pad.inputMode == .gamepad {
+                            Text("R-Stick: \(String(format: "%.1fx", pad.rightSensitivity))")
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundColor(.white)
+                            Slider(value: $pad.rightSensitivity, in: 0.3...2.0, step: 0.1)
+                                .frame(width: 130)
+                        } else {
+                            Text("Mouse Speed: \(String(format: "%.1fx", pad.mouseSensitivity))")
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundColor(.white)
+                            Slider(value: $pad.mouseSensitivity, in: 0.5...3.0, step: 0.1)
+                                .frame(width: 130)
+                        }
                     }
                     .padding(.horizontal, 14)
                     .padding(.vertical, 4)
@@ -129,6 +197,7 @@ struct ContentView: View {
 struct WebViewContainer: UIViewRepresentable {
     @ObservedObject var pad: VirtualGamepadState
     var reloadTrigger: UUID
+    @Binding var jsCommand: String?
 
     func makeCoordinator() -> Coordinator { Coordinator(pad: pad) }
 
@@ -137,7 +206,7 @@ struct WebViewContainer: UIViewRepresentable {
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
 
-                let js = """
+        let js = """
         (function() {
             Object.defineProperty(navigator, 'platform', { get: () => 'MacIntel' });
             window.__iBoostPad = { b: new Array(17).fill(0), a: [0,0,0,0] };
@@ -160,6 +229,40 @@ struct WebViewContainer: UIViewRepresentable {
                     if (real[i]) list.push(real[i]);
                 }
                 return list;
+            };
+
+            window.__iBoostMouse = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+            window.__iBoostMoveMouse = function(dx, dy) {
+                window.__iBoostMouse.x = Math.max(0, Math.min(window.innerWidth, window.__iBoostMouse.x + dx));
+                window.__iBoostMouse.y = Math.max(0, Math.min(window.innerHeight, window.__iBoostMouse.y + dy));
+                const el = document.elementFromPoint(window.__iBoostMouse.x, window.__iBoostMouse.y) || document.body;
+                el.dispatchEvent(new MouseEvent('mousemove', {
+                    bubbles: true, cancelable: true, view: window,
+                    clientX: window.__iBoostMouse.x, clientY: window.__iBoostMouse.y,
+                    movementX: dx, movementY: dy
+                }));
+            };
+            window.__iBoostMouseBtn = function(btn, down) {
+                const el = document.elementFromPoint(window.__iBoostMouse.x, window.__iBoostMouse.y) || document.body;
+                const type = down ? 'mousedown' : 'mouseup';
+                el.dispatchEvent(new MouseEvent(type, {
+                    bubbles: true, cancelable: true, view: window,
+                    button: btn, buttons: down ? (btn === 2 ? 2 : 1) : 0,
+                    clientX: window.__iBoostMouse.x, clientY: window.__iBoostMouse.y
+                }));
+                if (!down && btn === 0) {
+                    el.dispatchEvent(new MouseEvent('click', {
+                        bubbles: true, cancelable: true, view: window,
+                        button: 0, clientX: window.__iBoostMouse.x, clientY: window.__iBoostMouse.y
+                    }));
+                }
+            };
+            window.__iBoostKey = function(key, code, keyCode, down) {
+                const target = document.activeElement || document.body;
+                target.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', {
+                    key: key, code: code, keyCode: keyCode, which: keyCode,
+                    bubbles: true, cancelable: true
+                }));
             };
         })();
         """
@@ -187,6 +290,10 @@ struct WebViewContainer: UIViewRepresentable {
                 webView.load(URLRequest(url: url))
             }
         }
+        if let cmd = jsCommand {
+            webView.evaluateJavaScript(cmd, completionHandler: nil)
+            DispatchQueue.main.async { self.jsCommand = nil }
+        }
     }
 
     class Coordinator: NSObject, WKUIDelegate {
@@ -212,6 +319,88 @@ struct WebViewContainer: UIViewRepresentable {
         }
     }
 }
+
+struct KeyboardMouseOverlayView: View {
+    @ObservedObject var pad: VirtualGamepadState
+    let sendJS: (String) -> Void
+    @State private var lastTrackLoc: CGPoint? = nil
+
+    var body: some View {
+        GeometryReader { geo in
+            let w = geo.size.width
+            let h = geo.size.height
+
+            ZStack {
+                // Right-half Laptop Trackpad Area for Mouse Aim/Look
+                Rectangle()
+                    .fill(Color.white.opacity(0.02))
+                    .frame(width: w * 0.55, height: h * 0.72)
+                    .position(x: w * 0.72, y: h * 0.48)
+                    .gesture(
+                        DragGesture(minimumDistance: 0)
+                            .onChanged { val in
+                                if let prev = lastTrackLoc {
+                                    let dx = (val.location.x - prev.x) * pad.mouseSensitivity
+                                    let dy = (val.location.y - prev.y) * pad.mouseSensitivity
+                                    sendJS("window.__iBoostMoveMouse && window.__iBoostMoveMouse(\(dx), \(dy));")
+                                }
+                                lastTrackLoc = val.location
+                            }
+                            .onEnded { _ in lastTrackLoc = nil }
+                    )
+
+                // Left-side WASD Cluster
+                ZStack {
+                    MoonlightButton(label: "W", width: 46, height: 46, fontSize: 16, hasBox: true) {
+                        sendJS("window.__iBoostKey && window.__iBoostKey('w','KeyW',87,\($0));")
+                    }.offset(y: -48)
+                    MoonlightButton(label: "S", width: 46, height: 46, fontSize: 16, hasBox: true) {
+                        sendJS("window.__iBoostKey && window.__iBoostKey('s','KeyS',83,\($0));")
+                    }.offset(y: 48)
+                    MoonlightButton(label: "A", width: 46, height: 46, fontSize: 16, hasBox: true) {
+                        sendJS("window.__iBoostKey && window.__iBoostKey('a','KeyA',65,\($0));")
+                    }.offset(x: -48)
+                    MoonlightButton(label: "D", width: 46, height: 46, fontSize: 16, hasBox: true) {
+                        sendJS("window.__iBoostKey && window.__iBoostKey('d','KeyD',68,\($0));")
+                    }.offset(x: 48)
+                }
+                .position(x: 110, y: h * 0.58)
+
+                // Mouse Left Click / Right Click Buttons
+                HStack(spacing: 12) {
+                    MoonlightButton(label: "LMB", width: 64, height: 42, fontSize: 13, hasBox: true) {
+                        sendJS("window.__iBoostMouseBtn && window.__iBoostMouseBtn(0,\($0));")
+                    }
+                    MoonlightButton(label: "RMB", width: 64, height: 42, fontSize: 13, hasBox: true) {
+                        sendJS("window.__iBoostMouseBtn && window.__iBoostMouseBtn(2,\($0));")
+                    }
+                }
+                .position(x: w - 105, y: h - 90)
+
+                // Bottom Utility Keys (ESC, SHIFT, CTRL, SPACE, E, R)
+                HStack(spacing: 8) {
+                    MoonlightButton(label: "ESC", width: 48, height: 32, fontSize: 11, hasBox: true) {
+                        sendJS("window.__iBoostKey && window.__iBoostKey('Escape','Escape',27,\($0));")
+                    }
+                    MoonlightButton(label: "SHIFT", width: 54, height: 32, fontSize: 11, hasBox: true) {
+                        sendJS("window.__iBoostKey && window.__iBoostKey('Shift','ShiftLeft',16,\($0));")
+                    }
+                    MoonlightButton(label: "SPACE", width: 84, height: 32, fontSize: 11, hasBox: true) {
+                        sendJS("window.__iBoostKey && window.__iBoostKey(' ','Space',32,\($0));")
+                    }
+                    MoonlightButton(label: "E", width: 38, height: 32, fontSize: 12, hasBox: true) {
+                        sendJS("window.__iBoostKey && window.__iBoostKey('e','KeyE',69,\($0));")
+                    }
+                    MoonlightButton(label: "R", width: 38, height: 32, fontSize: 12, hasBox: true) {
+                        sendJS("window.__iBoostKey && window.__iBoostKey('r','KeyR',82,\($0));")
+                    }
+                }
+                .position(x: w * 0.5, y: h - 32)
+            }
+        }
+    }
+}
+
 struct MoonlightOverlayView: View {
     @ObservedObject var pad: VirtualGamepadState
 
@@ -221,7 +410,6 @@ struct MoonlightOverlayView: View {
             let h = geo.size.height
 
             ZStack {
-                // Top Left Triggers (L2 / L1)
                 DraggableControl(editMode: pad.editLayout, defaultPos: CGPoint(x: 105, y: 42)) {
                     MoonlightButton(label: "L2", width: 70, height: 42, fontSize: 20) { pad.setBtn(6, $0) }
                 }
@@ -229,7 +417,6 @@ struct MoonlightOverlayView: View {
                     MoonlightButton(label: "L1", width: 70, height: 42, fontSize: 20) { pad.setBtn(4, $0) }
                 }
 
-                // Top Right Triggers (R2 / R1)
                 DraggableControl(editMode: pad.editLayout, defaultPos: CGPoint(x: w - 115, y: 42)) {
                     MoonlightButton(label: "R2", width: 70, height: 42, fontSize: 20) { pad.setBtn(7, $0) }
                 }
@@ -237,7 +424,6 @@ struct MoonlightOverlayView: View {
                     MoonlightButton(label: "R1", width: 70, height: 42, fontSize: 20) { pad.setBtn(5, $0) }
                 }
 
-                // D-Pad (Mid Left - Clean Arrows)
                 DraggableControl(editMode: pad.editLayout, defaultPos: CGPoint(x: 105, y: h * 0.56)) {
                     ZStack {
                         MoonlightButton(label: "▲", width: 48, height: 48, fontSize: 18) { pad.setBtn(12, $0) }.offset(y: -44)
@@ -247,7 +433,6 @@ struct MoonlightOverlayView: View {
                     }
                 }
 
-                // Face Buttons Y / X / B / A (Mid Right - Clean Letters)
                 DraggableControl(editMode: pad.editLayout, defaultPos: CGPoint(x: w - 110, y: h * 0.55)) {
                     ZStack {
                         MoonlightButton(label: "Y", width: 50, height: 50, fontSize: 20) { pad.setBtn(3, $0) }.offset(y: -46)
@@ -257,7 +442,6 @@ struct MoonlightOverlayView: View {
                     }
                 }
 
-                // Left Analog Stick (True Moonlight Circle + 4 Dots)
                 DraggableControl(editMode: pad.editLayout, defaultPos: CGPoint(x: w * 0.31, y: h * 0.76)) {
                     MoonlightStick(size: 112) { x, y in
                         pad.setAxis(0, x)
@@ -265,7 +449,6 @@ struct MoonlightOverlayView: View {
                     }
                 }
 
-                // Right Analog Stick (True Moonlight Circle + 4 Dots)
                 DraggableControl(editMode: pad.editLayout, defaultPos: CGPoint(x: w * 0.67, y: h * 0.76)) {
                     MoonlightStick(size: 112) { x, y in
                         pad.setAxis(2, max(-1, min(1, x * pad.rightSensitivity)))
@@ -273,7 +456,6 @@ struct MoonlightOverlayView: View {
                     }
                 }
 
-                // Bottom Bar: SELECT, L3, R3, START
                 DraggableControl(editMode: pad.editLayout, defaultPos: CGPoint(x: 115, y: h - 34)) {
                     MoonlightButton(label: "SELECT", width: 72, height: 28, fontSize: 10, hasBox: true) { pad.setBtn(8, $0) }
                 }
@@ -380,7 +562,6 @@ struct MoonlightStickRepresentable: UIViewRepresentable {
             backgroundColor = UIColor.white.withAlphaComponent(0.16)
             layer.cornerRadius = frame.width / 2
 
-            // 4 Classic Moonlight Directional Dots
             let dotSize: CGFloat = 5
             let dotOffset: CGFloat = frame.width * 0.36
             let center = CGPoint(x: frame.width / 2, y: frame.height / 2)
@@ -394,7 +575,6 @@ struct MoonlightStickRepresentable: UIViewRepresentable {
                 addSubview(dot)
             }
 
-            // Center White Thumbstick Knob
             let knobSize: CGFloat = frame.width * 0.44
             knobView.frame = CGRect(x: (frame.width - knobSize)/2, y: (frame.height - knobSize)/2, width: knobSize, height: knobSize)
             knobView.backgroundColor = UIColor.white.withAlphaComponent(0.92)
