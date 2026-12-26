@@ -30,8 +30,16 @@ final class VirtualGamepadState: ObservableObject {
     @Published var rightSensitivity: Double = 1.0
     @Published var currentURL: String = "https://boosteroid.com"
 
-    var buttons = [Bool](repeating: false, count: 17)
-    var axes = [Double](repeating: 0.0, count: 4)
+    var buttons = Array(repeating: false, count: 17)
+    var axes = Array(repeating: 0.0, count: 4)
+
+    func setBtn(_ idx: Int, _ val: Bool) {
+        if idx >= 0 && idx < buttons.count { buttons[idx] = val }
+    }
+
+    func setAxis(_ idx: Int, _ val: Double) {
+        if idx >= 0 && idx < axes.count { axes[idx] = val }
+    }
 
     func jsonPayload() -> String {
         let btnStr = buttons.map { $0 ? "1" : "0" }.joined(separator: ",")
@@ -207,29 +215,27 @@ struct MoonlightOverlayView: View {
 
             ZStack {
                 DraggableControl(editMode: pad.editLayout, defaultPos: CGPoint(x: 75, y: 45)) {
-                    MoonlightButton(label: "L2", width: 85, height: 42) { pad.buttons[6] = $0 }
+                    MoonlightButton(label: "L2", width: 85, height: 42) { pad.setBtn(6, $0) }
                 }
                 DraggableControl(editMode: pad.editLayout, defaultPos: CGPoint(x: 75, y: 98)) {
-                    MoonlightButton(label: "L1", width: 85, height: 42) { pad.buttons[4] = $0 }
+                    MoonlightButton(label: "L1", width: 85, height: 42) { pad.setBtn(4, $0) }
                 }
 
                 DraggableControl(editMode: pad.editLayout, defaultPos: CGPoint(x: w - 75, y: 45)) {
-                    MoonlightButton(label: "R2", width: 85, height: 42) { pad.buttons[7] = $0 }
+                    MoonlightButton(label: "R2", width: 85, height: 42) { pad.setBtn(7, $0) }
                 }
                 DraggableControl(editMode: pad.editLayout, defaultPos: CGPoint(x: w - 75, y: 98)) {
-                    MoonlightButton(label: "R1", width: 85, height: 42) { pad.buttons[5] = $0 }
+                    MoonlightButton(label: "R1", width: 85, height: 42) { pad.setBtn(5, $0) }
                 }
 
                 DraggableControl(editMode: pad.editLayout, defaultPos: CGPoint(x: 105, y: h * 0.52)) {
                     ZStack {
-                        MoonlightButton(label: "▲", width: 46, height: 46) { pad.buttons[12] = $0 }.offset(y: -46)
-                        MoonlightButton(label: "▼", width: 46, height: 46) { pad.buttons[13] = $0 }.offset(y: 46)
-                        MoonlightButton(label: "◀", width: 46, height: 46) { pad.buttons[14] = $0 }.offset(x: -46)
-                        MoonlightButton(label: "▶", width: 46, height: 46) { pad.buttons[15] = $0 }.offset(x: 46)
+                        MoonlightButton(label: "▲", width: 46, height: 46) { pad.setBtn(12, $0) }.offset(y: -46)
+                        MoonlightButton(label: "▼", width: 46, height: 46) { pad.setBtn(13, $0) }.offset(y: 46)
+                        MoonlightButton(label: "◀", width: 46, height: 46) { pad.setBtn(14, $0) }.offset(x: -46)
+                        MoonlightButton(label: "▶", width: 46, height: 46) { pad.setBtn(15, $0) }.offset(x: 46)
                     }
                 }
 
                 DraggableControl(editMode: pad.editLayout, defaultPos: CGPoint(x: w - 105, y: h * 0.52)) {
                     ZStack {
-                        MoonlightButton(label: "Y", width: 48, height: 48, isCircle: true) { pad.buttons[3] = $0 }.offset(y: -48)
-                        MoonlightButton(label: "A", width: 48, height: 48, isCircle: true) { pad.buttons[0] = $0 }.offset(y: 48)
