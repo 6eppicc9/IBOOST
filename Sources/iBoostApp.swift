@@ -204,7 +204,6 @@ struct WebViewContainer: UIViewRepresentable {
         }
     }
 }
-
 struct MoonlightOverlayView: View {
     @ObservedObject var pad: VirtualGamepadState
 
@@ -239,3 +238,173 @@ struct MoonlightOverlayView: View {
 
                 DraggableControl(editMode: pad.editLayout, defaultPos: CGPoint(x: w - 105, y: h * 0.52)) {
                     ZStack {
+                        MoonlightButton(label: "Y", width: 48, height: 48, isCircle: true) { pad.setBtn(3, $0) }.offset(y: -48)
+                        MoonlightButton(label: "A", width: 48, height: 48, isCircle: true) { pad.setBtn(0, $0) }.offset(y: 48)
+                        MoonlightButton(label: "X", width: 48, height: 48, isCircle: true) { pad.setBtn(2, $0) }.offset(x: -48)
+                        MoonlightButton(label: "B", width: 48, height: 48, isCircle: true) { pad.setBtn(1, $0) }.offset(x: 48)
+                    }
+                }
+
+                DraggableControl(editMode: pad.editLayout, defaultPos: CGPoint(x: w * 0.27, y: h * 0.74)) {
+                    MoonlightStick(size: 115) { x, y in
+                        pad.setAxis(0, x)
+                        pad.setAxis(1, y)
+                    }
+                }
+                DraggableControl(editMode: pad.editLayout, defaultPos: CGPoint(x: w * 0.27, y: h * 0.48)) {
+                    MoonlightButton(label: "L3", width: 44, height: 28) { pad.setBtn(10, $0) }
+                }
+
+                DraggableControl(editMode: pad.editLayout, defaultPos: CGPoint(x: w * 0.73, y: h * 0.74)) {
+                    MoonlightStick(size: 115) { x, y in
+                        pad.setAxis(2, max(-1, min(1, x * pad.rightSensitivity)))
+                        pad.setAxis(3, max(-1, min(1, y * pad.rightSensitivity)))
+                    }
+                }
+                DraggableControl(editMode: pad.editLayout, defaultPos: CGPoint(x: w * 0.73, y: h * 0.48)) {
+                    MoonlightButton(label: "R3", width: 44, height: 28) { pad.setBtn(11, $0) }
+                }
+
+                DraggableControl(editMode: pad.editLayout, defaultPos: CGPoint(x: 90, y: h - 35)) {
+                    MoonlightButton(label: "SELECT", width: 78, height: 32) { pad.setBtn(8, $0) }
+                }
+                DraggableControl(editMode: pad.editLayout, defaultPos: CGPoint(x: w - 90, y: h - 35)) {
+                    MoonlightButton(label: "START", width: 78, height: 32) { pad.setBtn(9, $0) }
+                }
+            }
+        }
+    }
+}
+
+struct DraggableControl<Content: View>: View {
+    var editMode: Bool
+    var defaultPos: CGPoint
+    @ViewBuilder var content: () -> Content
+    @State private var offset: CGSize = .zero
+    @State private var lastDrag: CGSize = .zero
+
+    var body: some View {
+        content()
+            .overlay(editMode ? RoundedRectangle(cornerRadius: 10).stroke(Color.yellow, lineWidth: 2) : nil)
+            .position(x: defaultPos.x + offset.width, y: defaultPos.y + offset.height)
+            .gesture(
+                editMode ? DragGesture()
+                    .onChanged { val in
+                        offset = CGSize(width: lastDrag.width + val.translation.width, height: lastDrag.height + val.translation.height)
+                    }
+                    .onEnded { _ in lastDrag = offset }
+                : nil
+            )
+    }
+}
+
+struct MoonlightButton: View {
+    let label: String
+    let width: CGFloat
+    let height: CGFloat
+    var isCircle: Bool = false
+    let onStateChange: (Bool) -> Void
+    @State private var isPressed = false
+
+    var body: some View {
+        Text(label)
+            .font(.system(size: 13, weight: .bold, design: .rounded))
+            .foregroundColor(.white.opacity(0.9))
+            .frame(width: width, height: height)
+            .background(isPressed ? Color.white.opacity(0.45) : Color.black.opacity(0.35))
+            .clipShape(isCircle ? AnyShape(Circle()) : AnyShape(RoundedRectangle(cornerRadius: 10)))
+            .overlay(
+                isCircle
+                    ? AnyView(Circle().stroke(Color.white.opacity(0.55), lineWidth: 1.5))
+                    : AnyView(RoundedRectangle(cornerRadius: 10).stroke(Color.white.opacity(0.55), lineWidth: 1.5))
+            )
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { _ in
+                        if !isPressed { isPressed = true; onStateChange(true) }
+                    }
+                    .onEnded { _ in
+                        isPressed = false; onStateChange(false)
+                    }
+            )
+    }
+}
+
+struct MoonlightStick: UIViewRepresentable {
+    let size: CGFloat
+    let onMove: (Double, Double) -> Void
+
+    func makeUIView(context: Context) -> ThumbstickUIView {
+        let view = ThumbstickUIView(frame: CGRect(x: 0, y: 0, width: size, height: size))
+        view.onMove = onMove
+        return view
+    }
+
+    func updateUIView(_ uiView: ThumbstickUIView, context: Context) {}
+
+    class ThumbstickUIView: UIView {
+        var onMove: ((Double, Double) -> Void)?
+        private var trackedTouch: UITouch?
+        private let knobView = UIView()
+
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            isMultipleTouchEnabled = true
+            backgroundColor = UIColor.black.withAlphaComponent(0.35)
+            layer.cornerRadius = frame.width / 2
+            layer.borderWidth = 1.5
+            layer.borderColor = UIColor.white.withAlphaComponent(0.5).cgColor
+
+            let knobSize: CGFloat = frame.width * 0.42
+            knobView.frame = CGRect(x: (frame.width - knobSize)/2, y: (frame.height - knobSize)/2, width: knobSize, height: knobSize)
+            knobView.backgroundColor = UIColor.white.withAlphaComponent(0.75)
+            knobView.layer.cornerRadius = knobSize / 2
+            knobView.isUserInteractionEnabled = false
+            addSubview(knobView)
+        }
+
+        required init?(coder: NSCoder) { fatalError() }
+
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+            if trackedTouch == nil, let touch = touches.first {
+                trackedTouch = touch
+                updateStick(with: touch)
+            }
+        }
+
+        override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
+            if let tracked = trackedTouch, touches.contains(tracked) {
+                updateStick(with: tracked)
+            }
+        }
+
+        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+            if let tracked = trackedTouch, touches.contains(tracked) { resetStick() }
+        }
+
+        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+            if let tracked = trackedTouch, touches.contains(tracked) { resetStick() }
+        }
+
+        private func updateStick(with touch: UITouch) {
+            let center = CGPoint(x: bounds.midX, y: bounds.midY)
+            let loc = touch.location(in: self)
+            let maxRadius = (bounds.width - knobView.bounds.width) / 2
+            var dx = loc.x - center.x
+            var dy = loc.y - center.y
+            let dist = hypot(dx, dy)
+            if dist > maxRadius {
+                dx = (dx / dist) * maxRadius
+                dy = (dy / dist) * maxRadius
+            }
+            knobView.center = CGPoint(x: center.x + dx, y: center.y + dy)
+            onMove?(Double(dx / maxRadius), Double(dy / maxRadius))
+        }
+
+        private func resetStick() {
+            trackedTouch = nil
+            knobView.center = CGPoint(x: bounds.midX, y: bounds.midY)
+            onMove?(0.0, 0.0)
+        }
+    }
+}
