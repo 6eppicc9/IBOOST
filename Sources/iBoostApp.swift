@@ -69,12 +69,11 @@ struct ContentView: View {
                     Button(action: { withAnimation { pad.showMenu.toggle() } }) {
                         Image(systemName: pad.showMenu ? "xmark.circle.fill" : "gamecontroller.fill")
                             .font(.system(size: 16, weight: .bold))
-                            .foregroundColor(.white)
+                            .foregroundColor(.white.opacity(0.85))
                             .padding(.horizontal, 12)
                             .padding(.vertical, 6)
-                            .background(Color.black.opacity(0.55))
+                            .background(Color.black.opacity(0.45))
                             .clipShape(Capsule())
-                            .overlay(Capsule().stroke(Color.white.opacity(0.3), lineWidth: 1))
                     }
 
                     if pad.showMenu {
@@ -213,63 +212,70 @@ struct MoonlightOverlayView: View {
             let h = geo.size.height
 
             ZStack {
-                DraggableControl(editMode: pad.editLayout, defaultPos: CGPoint(x: 75, y: 45)) {
-                    MoonlightButton(label: "L2", width: 85, height: 42) { pad.setBtn(6, $0) }
+                // Top Left Triggers (L2 / L1)
+                DraggableControl(editMode: pad.editLayout, defaultPos: CGPoint(x: 105, y: 42)) {
+                    MoonlightButton(label: "L2", width: 70, height: 42, fontSize: 20) { pad.setBtn(6, $0) }
                 }
-                DraggableControl(editMode: pad.editLayout, defaultPos: CGPoint(x: 75, y: 98)) {
-                    MoonlightButton(label: "L1", width: 85, height: 42) { pad.setBtn(4, $0) }
-                }
-
-                DraggableControl(editMode: pad.editLayout, defaultPos: CGPoint(x: w - 75, y: 45)) {
-                    MoonlightButton(label: "R2", width: 85, height: 42) { pad.setBtn(7, $0) }
-                }
-                DraggableControl(editMode: pad.editLayout, defaultPos: CGPoint(x: w - 75, y: 98)) {
-                    MoonlightButton(label: "R1", width: 85, height: 42) { pad.setBtn(5, $0) }
+                DraggableControl(editMode: pad.editLayout, defaultPos: CGPoint(x: 115, y: 108)) {
+                    MoonlightButton(label: "L1", width: 70, height: 42, fontSize: 20) { pad.setBtn(4, $0) }
                 }
 
-                DraggableControl(editMode: pad.editLayout, defaultPos: CGPoint(x: 105, y: h * 0.52)) {
+                // Top Right Triggers (R2 / R1)
+                DraggableControl(editMode: pad.editLayout, defaultPos: CGPoint(x: w - 115, y: 42)) {
+                    MoonlightButton(label: "R2", width: 70, height: 42, fontSize: 20) { pad.setBtn(7, $0) }
+                }
+                DraggableControl(editMode: pad.editLayout, defaultPos: CGPoint(x: w - 125, y: 108)) {
+                    MoonlightButton(label: "R1", width: 70, height: 42, fontSize: 20) { pad.setBtn(5, $0) }
+                }
+
+                // D-Pad (Mid Left - Clean Arrows)
+                DraggableControl(editMode: pad.editLayout, defaultPos: CGPoint(x: 105, y: h * 0.56)) {
                     ZStack {
-                        MoonlightButton(label: "▲", width: 46, height: 46) { pad.setBtn(12, $0) }.offset(y: -46)
-                        MoonlightButton(label: "▼", width: 46, height: 46) { pad.setBtn(13, $0) }.offset(y: 46)
-                        MoonlightButton(label: "◀", width: 46, height: 46) { pad.setBtn(14, $0) }.offset(x: -46)
-                        MoonlightButton(label: "▶", width: 46, height: 46) { pad.setBtn(15, $0) }.offset(x: 46)
+                        MoonlightButton(label: "▲", width: 48, height: 48, fontSize: 18) { pad.setBtn(12, $0) }.offset(y: -44)
+                        MoonlightButton(label: "▼", width: 48, height: 48, fontSize: 18) { pad.setBtn(13, $0) }.offset(y: 44)
+                        MoonlightButton(label: "◀", width: 48, height: 48, fontSize: 18) { pad.setBtn(14, $0) }.offset(x: -44)
+                        MoonlightButton(label: "▶", width: 48, height: 48, fontSize: 18) { pad.setBtn(15, $0) }.offset(x: 44)
                     }
                 }
 
-                DraggableControl(editMode: pad.editLayout, defaultPos: CGPoint(x: w - 105, y: h * 0.52)) {
+                // Face Buttons Y / X / B / A (Mid Right - Clean Letters)
+                DraggableControl(editMode: pad.editLayout, defaultPos: CGPoint(x: w - 110, y: h * 0.55)) {
                     ZStack {
-                        MoonlightButton(label: "Y", width: 48, height: 48, isCircle: true) { pad.setBtn(3, $0) }.offset(y: -48)
-                        MoonlightButton(label: "A", width: 48, height: 48, isCircle: true) { pad.setBtn(0, $0) }.offset(y: 48)
-                        MoonlightButton(label: "X", width: 48, height: 48, isCircle: true) { pad.setBtn(2, $0) }.offset(x: -48)
-                        MoonlightButton(label: "B", width: 48, height: 48, isCircle: true) { pad.setBtn(1, $0) }.offset(x: 48)
+                        MoonlightButton(label: "Y", width: 50, height: 50, fontSize: 20) { pad.setBtn(3, $0) }.offset(y: -46)
+                        MoonlightButton(label: "A", width: 50, height: 50, fontSize: 20) { pad.setBtn(0, $0) }.offset(y: 46)
+                        MoonlightButton(label: "X", width: 50, height: 50, fontSize: 20) { pad.setBtn(2, $0) }.offset(x: -46)
+                        MoonlightButton(label: "B", width: 50, height: 50, fontSize: 20) { pad.setBtn(1, $0) }.offset(x: 46)
                     }
                 }
 
-                DraggableControl(editMode: pad.editLayout, defaultPos: CGPoint(x: w * 0.27, y: h * 0.74)) {
-                    MoonlightStick(size: 115) { x, y in
+                // Left Analog Stick (True Moonlight Circle + 4 Dots)
+                DraggableControl(editMode: pad.editLayout, defaultPos: CGPoint(x: w * 0.31, y: h * 0.76)) {
+                    MoonlightStick(size: 112) { x, y in
                         pad.setAxis(0, x)
                         pad.setAxis(1, y)
                     }
                 }
-                DraggableControl(editMode: pad.editLayout, defaultPos: CGPoint(x: w * 0.27, y: h * 0.48)) {
-                    MoonlightButton(label: "L3", width: 44, height: 28) { pad.setBtn(10, $0) }
-                }
 
-                DraggableControl(editMode: pad.editLayout, defaultPos: CGPoint(x: w * 0.73, y: h * 0.74)) {
-                    MoonlightStick(size: 115) { x, y in
+                // Right Analog Stick (True Moonlight Circle + 4 Dots)
+                DraggableControl(editMode: pad.editLayout, defaultPos: CGPoint(x: w * 0.67, y: h * 0.76)) {
+                    MoonlightStick(size: 112) { x, y in
                         pad.setAxis(2, max(-1, min(1, x * pad.rightSensitivity)))
                         pad.setAxis(3, max(-1, min(1, y * pad.rightSensitivity)))
                     }
                 }
-                DraggableControl(editMode: pad.editLayout, defaultPos: CGPoint(x: w * 0.73, y: h * 0.48)) {
-                    MoonlightButton(label: "R3", width: 44, height: 28) { pad.setBtn(11, $0) }
-                }
 
-                DraggableControl(editMode: pad.editLayout, defaultPos: CGPoint(x: 90, y: h - 35)) {
-                    MoonlightButton(label: "SELECT", width: 78, height: 32) { pad.setBtn(8, $0) }
+                // Bottom Bar: SELECT, L3, R3, START
+                DraggableControl(editMode: pad.editLayout, defaultPos: CGPoint(x: 115, y: h - 34)) {
+                    MoonlightButton(label: "SELECT", width: 72, height: 28, fontSize: 10, hasBox: true) { pad.setBtn(8, $0) }
                 }
-                DraggableControl(editMode: pad.editLayout, defaultPos: CGPoint(x: w - 90, y: h - 35)) {
-                    MoonlightButton(label: "START", width: 78, height: 32) { pad.setBtn(9, $0) }
+                DraggableControl(editMode: pad.editLayout, defaultPos: CGPoint(x: 205, y: h - 34)) {
+                    MoonlightButton(label: "L3", width: 42, height: 28, fontSize: 11, hasBox: true) { pad.setBtn(10, $0) }
+                }
+                DraggableControl(editMode: pad.editLayout, defaultPos: CGPoint(x: w - 205, y: h - 34)) {
+                    MoonlightButton(label: "R3", width: 42, height: 28, fontSize: 11, hasBox: true) { pad.setBtn(11, $0) }
+                }
+                DraggableControl(editMode: pad.editLayout, defaultPos: CGPoint(x: w - 115, y: h - 34)) {
+                    MoonlightButton(label: "START", width: 72, height: 28, fontSize: 10, hasBox: true) { pad.setBtn(9, $0) }
                 }
             }
         }
@@ -285,7 +291,7 @@ struct DraggableControl<Content: View>: View {
 
     var body: some View {
         content()
-            .overlay(editMode ? RoundedRectangle(cornerRadius: 10).stroke(Color.yellow, lineWidth: 2) : nil)
+            .overlay(editMode ? RoundedRectangle(cornerRadius: 8).stroke(Color.yellow, lineWidth: 1.5) : nil)
             .position(x: defaultPos.x + offset.width, y: defaultPos.y + offset.height)
             .gesture(
                 editMode ? DragGesture()
@@ -302,22 +308,24 @@ struct MoonlightButton: View {
     let label: String
     let width: CGFloat
     let height: CGFloat
-    var isCircle: Bool = false
+    var fontSize: CGFloat = 16
+    var hasBox: Bool = false
     let onStateChange: (Bool) -> Void
     @State private var isPressed = false
 
     var body: some View {
         Text(label)
-            .font(.system(size: 13, weight: .bold, design: .rounded))
-            .foregroundColor(.white.opacity(0.9))
+            .font(.system(size: fontSize, weight: .bold, design: .rounded))
+            .foregroundColor(isPressed ? .white : .white.opacity(0.85))
+            .shadow(color: .black.opacity(0.75), radius: 2, x: 0, y: 1)
             .frame(width: width, height: height)
-            .background(isPressed ? Color.white.opacity(0.45) : Color.black.opacity(0.35))
-            .clipShape(isCircle ? AnyShape(Circle()) : AnyShape(RoundedRectangle(cornerRadius: 10)))
+            .background(hasBox ? Color.black.opacity(isPressed ? 0.55 : 0.30) : Color.white.opacity(isPressed ? 0.18 : 0.001))
             .overlay(
-                isCircle
-                    ? AnyView(Circle().stroke(Color.white.opacity(0.55), lineWidth: 1.5))
-                    : AnyView(RoundedRectangle(cornerRadius: 10).stroke(Color.white.opacity(0.55), lineWidth: 1.5))
+                hasBox
+                    ? AnyView(Rectangle().stroke(Color.white.opacity(0.35), lineWidth: 1))
+                    : AnyView(EmptyView())
             )
+            .scaleEffect(isPressed ? 1.12 : 1.0)
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { _ in
@@ -330,7 +338,17 @@ struct MoonlightButton: View {
     }
 }
 
-struct MoonlightStick: UIViewRepresentable {
+struct MoonlightStick: View {
+    let size: CGFloat
+    let onMove: (Double, Double) -> Void
+
+    var body: some View {
+        MoonlightStickRepresentable(size: size, onMove: onMove)
+            .frame(width: size, height: size)
+    }
+}
+
+struct MoonlightStickRepresentable: UIViewRepresentable {
     let size: CGFloat
     let onMove: (Double, Double) -> Void
 
@@ -350,14 +368,27 @@ struct MoonlightStick: UIViewRepresentable {
         override init(frame: CGRect) {
             super.init(frame: frame)
             isMultipleTouchEnabled = true
-            backgroundColor = UIColor.black.withAlphaComponent(0.35)
+            backgroundColor = UIColor.white.withAlphaComponent(0.16)
             layer.cornerRadius = frame.width / 2
-            layer.borderWidth = 1.5
-            layer.borderColor = UIColor.white.withAlphaComponent(0.5).cgColor
 
-            let knobSize: CGFloat = frame.width * 0.42
+            // 4 Classic Moonlight Directional Dots
+            let dotSize: CGFloat = 5
+            let dotOffset: CGFloat = frame.width * 0.36
+            let center = CGPoint(x: frame.width / 2, y: frame.height / 2)
+            let offsets: [(CGFloat, CGFloat)] = [(0, -dotOffset), (0, dotOffset), (-dotOffset, 0), (dotOffset, 0)]
+            for (ox, oy) in offsets {
+                let dot = UIView(frame: CGRect(x: 0, y: 0, width: dotSize, height: dotSize))
+                dot.center = CGPoint(x: center.x + ox, y: center.y + oy)
+                dot.backgroundColor = UIColor.white.withAlphaComponent(0.85)
+                dot.layer.cornerRadius = dotSize / 2
+                dot.isUserInteractionEnabled = false
+                addSubview(dot)
+            }
+
+            // Center White Thumbstick Knob
+            let knobSize: CGFloat = frame.width * 0.44
             knobView.frame = CGRect(x: (frame.width - knobSize)/2, y: (frame.height - knobSize)/2, width: knobSize, height: knobSize)
-            knobView.backgroundColor = UIColor.white.withAlphaComponent(0.75)
+            knobView.backgroundColor = UIColor.white.withAlphaComponent(0.92)
             knobView.layer.cornerRadius = knobSize / 2
             knobView.isUserInteractionEnabled = false
             addSubview(knobView)
