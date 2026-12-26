@@ -165,7 +165,8 @@ struct WebViewContainer: UIViewRepresentable {
         let script = WKUserScript(source: js, injectionTime: .atDocumentStart, forMainFrameOnly: false)
         config.userContentController.addUserScript(script)
 
-        let webView = WKWebView(frame: .zero, configuration: config)
+            let webView = WKWebView(frame: .zero, configuration: config)
+        webView.uiDelegate = context.coordinator
         webView.customUserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
         webView.scrollView.contentInsetAdjustmentBehavior = .never
         webView.isOpaque = false
@@ -187,12 +188,19 @@ struct WebViewContainer: UIViewRepresentable {
         }
     }
 
-    class Coordinator {
+    class Coordinator: NSObject, WKUIDelegate {
         var pad: VirtualGamepadState
         var timer: Timer?
         var lastReload = UUID()
 
         init(pad: VirtualGamepadState) { self.pad = pad }
+
+        func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+            if navigationAction.targetFrame == nil {
+                webView.load(navigationAction.request)
+            }
+            return nil
+        }
 
         func startSync(webView: WKWebView) {
             timer = Timer.scheduledTimer(withTimeInterval: 1.0 / 60.0, repeats: true) { [weak self, weak webView] _ in
